@@ -1,0 +1,45 @@
+// prisma/schema.prisma
+
+// We define our client generator and the DB connection details.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql" // We're using MySQL as requested
+}
+
+// Enums ensure that only valid roles are assigned to users.
+enum Role {
+  PARTICIPANT
+  ADMIN
+  APPROVER
+}
+
+// User Model: Stores core account information including credentials and roles.
+model User {
+  id             String    @id @default(cuid()) // Generates a unique, URL-safe ID
+  email          String    @unique // Ensures no duplicates exist
+  hashedPassword String    // We store bcrypt hashed passwords, NEVER plaintext
+  role           Role      @default(PARTICIPANT) // Sensible default
+
+  profile        Profile?  // Establishes the one-to-one relationship with Profile
+  
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+// Profile Model: Stores supplementary information for a participant.
+model Profile {
+  id          String   @id @default(cuid())
+  userId      String   @unique // The @unique on the FK defines the one-to-one relationship
+  designation String?
+  department  String?
+  office      String?
+  
+  // The relation to User. Cascade tells the DB to delete the profile if the User is removed.
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
