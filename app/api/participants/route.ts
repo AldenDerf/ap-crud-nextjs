@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import bcryptjs from "bcryptjs";
 import { createParticipantSchema } from "@/lib/validations/participant";
 import { prisma } from "@/lib/prisma";
+import { verifyToken } from "@/lib/auth/jwt";
 
 // POST /api/participants
 // Purpose: Handles the Registration (Create) logic for an account.
@@ -68,6 +69,73 @@ export async function POST(req: Request) {
   } catch (error) {
     console.error("[PARTICIPANTS_POST_ERROR]", error);
     // Return standard error code on system failure to prevent data leak
+    return NextResponse.json(
+      { message: "Internal server error." },
+      { status: 500 },
+    );
+  }
+}
+
+// Helper to extract and verify the JWT token from the Authorization header
+async function authenticate(req: Request) {
+  const authHeader = req.headers.get("Authorization");
+  if (!authHeader || !authHeader.startsWith("Bearer ")) return null;
+  const token = authHeader.split(" ")[1];
+  return await verifyToken(token);
+}
+
+// GET /api/participants
+// Purpose: Fetch all participants with optional search filters (email, designation, department, office)
+export async function GET(req: Request) {
+  try {
+    const userPayload = await authenticate(req);
+
+    if (!userPayload) {
+      return NextResponse.json(
+        { message: "Unauthorized. Missing or invalid Bearer token." },
+        { status: 401 },
+      );
+    }
+
+    if (userPayload.role !== "ADMIN") {
+      return NextResponse.json(
+        { message: "Forbidden. Admin access required." },
+        { status: 403 },
+      );
+    }
+
+    const { searchParams } = new URL(req.url);
+    const email = searchParams.get("email");
+    const designation = searchParams.get("designation");
+    const department = searchParams.get("department");
+    const office = searchParams.get("office");
+
+    const users = await prisma.user.findMany({
+      where: {
+        ...(email && { email: { contains: email } }), // partial match
+        ...(designation || department || office
+          ? {
+              profile: {
+                ...(designation && { designation: { contains: designation } }),
+                ...(department && { department: { contains: department } }),
+                ...(office && { office: { contains: office } }),
+              },
+            }
+          : {}),
+      },
+      include: {
+        profile: true,
+      },
+    });
+
+    const safeUsers = users.map((u) => {
+      const { hashedPassword: _, ...safeUser } = u;
+      return safeUser;
+    });
+
+    return NextResponse.json({ users: safeUsers }, { status: 200 });
+  } catch (error) {
+    console.error("[PARTICIPANTS_GET_ALL_ERROR]", error);
     return NextResponse.json(
       { message: "Internal server error." },
       { status: 500 },

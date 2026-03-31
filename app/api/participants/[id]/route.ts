@@ -140,9 +140,9 @@ export async function DELETE(
       );
     }
 
-    if (!isAuthorized(userPayload, id)) {
+    if (userPayload.role !== "ADMIN") {
       return NextResponse.json(
-        { message: "Forbidden. Access denied." },
+        { message: "Forbidden. Admin access required to delete participants." },
         { status: 403 },
       );
     }

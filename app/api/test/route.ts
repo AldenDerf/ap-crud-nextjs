@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
 
 export async function GET() {
-  return NextResponse.json({ message: "Hello from the API!" }, { status: 200 });
+  return NextResponse.json(
+    { message: "Hello from the API! - ", test: "test" },
+    { status: 200 },
+  );
 }
